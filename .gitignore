@@ -1,0 +1,82 @@
+# ============================================
+# Godot 4
+# ============================================
+.godot/
+.import/
+*.translation
+.mono/
+data_*/
+mono_crash.*.json
+android/
+
+# NOTE: Ne PAS ignorer *.import (contient des réglages personnalisés comme
+# edit/loop_mode=1 sur les musiques) ni *.uid (UIDs Godot 4).
+# export_presets.cfg reste suivi car il définit les presets Batocera sans secrets.
+# Décommenter la ligne ci-dessous si des clés/identifiants y sont ajoutés plus tard :
+# export_presets.cfg
+
+# ============================================
+# Builds & exports (macOS / Linux / Batocera)
+# ============================================
+build/
+dist/
+exports/
+*.pck
+*.arm64
+*.x86_64
+*.exe
+*.app/
+*.dmg
+*.zip
+*.tar.gz
+
+# ============================================
+# Sauvegardes locales, mode portable & logs
+# ============================================
+saves/
+.portable
+save_*.json
+*.log
+
+# ============================================
+# Sources & previews non utilisées dans les packs d'assets
+# ============================================
+*.aseprite
+*.ase
+*.psd
+*.xcf
+*.gif
+*.url
+
+# Audio brut du pack tiers (~119 Mo), non référencé par le jeu
+# (le jeu utilise assets/musics/ et assets/sfx/).
+# Commenter cette ligne si vous souhaitez conserver ce dossier dans le dépôt.
+assets/Ninja Adventure - Asset Pack/Audio/
+
+# Banque locale de réserve des SFX non encore utilisés (302 fichiers) pour les futurs chapitres.
+# Déplacer un son vers assets/sfx/ pour l'activer dans le jeu, Git et l'export Batocera.
+assets/sfx_bank/
+
+# ============================================
+# OS (macOS / Windows / Linux)
+# ============================================
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+.Spotlight-V100
+.Trashes
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+*~
+
+# ============================================
+# Éditeurs & fichiers temporaires
+# ============================================
+.vscode/
+.idea/
+*.swp
+*.swo
+*.tmp
+*.bak
