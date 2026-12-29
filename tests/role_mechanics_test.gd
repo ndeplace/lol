@@ -1,6 +1,7 @@
 extends SceneTree
 
 const GameScript = preload("res://scripts/game.gd")
+const SpriteBankScript = preload("res://scripts/sprite_bank.gd")
 
 
 func _initialize() -> void:
@@ -897,7 +898,71 @@ func _run() -> void:
 		_fail("Chapter restart must reset end-of-chapter stats")
 		return
 
-	print("All 3-button class, difficulty badge, zero-passive role-only ulti gauge, COMBO synergy, Priest/Engineer/Druid/Paladin/Barbarian Totem, playstyle level-up, rankings stats, revive, wipe, stun, chain lightning, poison pool, signpost, and AoE mine tests passed")
+	# 21. Monster death animations & stylized persistent battle traces (Option B)
+	var orc_death := SpriteBankScript.get_enemy_sheet("Orc guerrier", false, "death", "plains")
+	if orc_death.is_empty() or not bool(orc_death.get("has_death_anim", false)) or int(orc_death.get("cols", 0)) != 4:
+		_fail("Orc death sheet must load with has_death_anim=true and 4 frames (got %s)" % str(orc_death))
+		return
+	var demon_death := SpriteBankScript.get_enemy_sheet("Demon rapide", false, "death", "plains")
+	if demon_death.is_empty() or not bool(demon_death.get("has_death_anim", false)) or int(demon_death.get("cols", 0)) != 4:
+		_fail("Demon death sheet must load with has_death_anim=true and 4 frames")
+		return
+	var blood_death := SpriteBankScript.get_enemy_sheet("Monstre de sang", false, "death", "plains")
+	if blood_death.is_empty() or not bool(blood_death.get("has_death_anim", false)) or int(blood_death.get("cols", 0)) != 4:
+		_fail("Blood Monster death sheet must load with has_death_anim=true and 4 frames")
+		return
+	if SpriteBankScript.get_0x72_skull_tex() == null or SpriteBankScript.get_ninja_skull_tex() == null or SpriteBankScript.get_ninja_bone_tex() == null:
+		_fail("Skull and bone remain textures must load cleanly")
+		return
+	if SpriteBankScript.get_ninja_fx_sheet("smoke_puff").is_empty():
+		_fail("smoke_puff FX sheet must load cleanly")
+		return
+	game.enemies.clear()
+	game.dying_enemies.clear()
+	game.battle_remains.clear()
+	var test_kills := [
+		{"type_id": "squelette", "expected": "bones"},
+		{"type_id": "slime_neutre", "expected": "slime"},
+		{"type_id": "orc", "expected": "blood"},
+		{"type_id": "gobelin_bombe", "expected": "scorch"},
+	]
+	for ki in range(test_kills.size()):
+		var spec: Dictionary = test_kills[ki]
+		var ke := game._spawn_enemy_type(str(spec["type_id"]), game.PARTY_START + Vector2(60.0 * float(ki), 0.0), "plains", false)
+		ke["hp"] = 0.0
+	game._update_enemies(0.016)
+	if not game.enemies.is_empty():
+		_fail("Dead enemies must be removed from active enemies array")
+		return
+	if game.dying_enemies.size() != test_kills.size():
+		_fail("Killing %d enemies must queue %d dying_enemies (got %d)" % [test_kills.size(), test_kills.size(), game.dying_enemies.size()])
+		return
+	var got_kinds: Array[String] = []
+	for de in game.dying_enemies:
+		got_kinds.append(str(de.get("remain_kind", "")))
+	for spec in test_kills:
+		if not got_kinds.has(str(spec["expected"])):
+			_fail("Expected remain_kind '%s' in dying_enemies (got %s)" % [str(spec["expected"]), str(got_kinds)])
+			return
+	for _step in range(12):
+		game._update_dying_enemies(0.06)
+	if not game.dying_enemies.is_empty():
+		_fail("dying_enemies must clear after death animation duration elapses (left %d)" % game.dying_enemies.size())
+		return
+	if game.battle_remains.size() != test_kills.size():
+		_fail("battle_remains must contain %d traces after death animations complete (got %d)" % [test_kills.size(), game.battle_remains.size()])
+		return
+	for ci in range(game.MAX_BATTLE_REMAINS + 20):
+		game._spawn_battle_remain(game.PARTY_START + Vector2(float(ci), 0.0), "blood", 1.0, false, false)
+	if game.battle_remains.size() != game.MAX_BATTLE_REMAINS:
+		_fail("battle_remains must enforce FIFO cap of %d (got %d)" % [game.MAX_BATTLE_REMAINS, game.battle_remains.size()])
+		return
+	game._restart_chapter(false)
+	if not game.dying_enemies.is_empty() or not game.battle_remains.is_empty():
+		_fail("_restart_chapter must clear dying_enemies and battle_remains")
+		return
+
+	print("All 3-button class, difficulty badge, zero-passive role-only ulti gauge, COMBO synergy, Priest/Engineer/Druid/Paladin/Barbarian Totem, playstyle level-up, rankings stats, revive, wipe, stun, chain lightning, poison pool, signpost, AoE mine, and death animation/battle remains tests passed")
 	quit(0)
 
 

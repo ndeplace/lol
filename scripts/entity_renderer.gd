@@ -900,6 +900,214 @@ static func _draw_ogre_boss(canvas: CanvasItem, pos: Vector2, flip_x: float, wal
 	canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
+static func draw_battle_remain(canvas: CanvasItem, rem: Dictionary, sp: Vector2, time: float) -> void:
+	var age := maxf(0.0, time - float(rem.get("spawn_time", 0.0)))
+	var fade := clampf(age / 0.25, 0.0, 1.0)
+	var kind := str(rem.get("kind", "blood"))
+	var sc := float(rem.get("scale", 1.0))
+	var flip_x := bool(rem.get("flip_x", false))
+	var charred := bool(rem.get("charred", false))
+	var dots: Array = rem.get("dots", [])
+	var cracks: Array = rem.get("cracks", [])
+
+	match kind:
+		"blood", "blood_big":
+			var r := (26.0 if kind == "blood_big" else 18.0) * sc
+			if charred:
+				_draw_ellipse(canvas, sp + Vector2(0, 2.0), r * 1.38, r * 0.88, Color(0.08, 0.07, 0.07, 0.42 * fade))
+			_draw_ellipse(canvas, sp + Vector2(0, 3.0), r * 1.18, r * 0.72, Color(0.14, 0.04, 0.05, 0.34 * fade))
+			_draw_ellipse(canvas, sp, r, r * 0.60, Color(0.36, 0.06, 0.08, 0.62 * fade))
+			_draw_ellipse(canvas, sp + Vector2(-2.0 * sc, -1.0 * sc), r * 0.56, r * 0.32, Color(0.22, 0.03, 0.05, 0.55 * fade))
+			for dot in dots:
+				var off: Vector2 = dot["off"]
+				var dr := float(dot["r"])
+				canvas.draw_circle(sp + off, dr, Color(0.38, 0.07, 0.09, 0.56 * fade))
+		"ichor":
+			var r := 19.0 * sc
+			if charred:
+				_draw_ellipse(canvas, sp + Vector2(0, 2.0), r * 1.32, r * 0.84, Color(0.08, 0.07, 0.08, 0.40 * fade))
+			_draw_ellipse(canvas, sp, r, r * 0.60, Color(0.20, 0.14, 0.30, 0.62 * fade))
+			_draw_ellipse(canvas, sp + Vector2(-2.0 * sc, -1.5 * sc), r * 0.52, r * 0.28, Color(0.30, 0.24, 0.42, 0.52 * fade))
+			for dot in dots:
+				var off: Vector2 = dot["off"]
+				var dr := float(dot["r"])
+				canvas.draw_circle(sp + off, dr, Color(0.24, 0.34, 0.32, 0.54 * fade))
+		"slime":
+			var r := 21.0 * sc
+			_draw_ellipse(canvas, sp + Vector2(0, 2.0), r * 1.12, r * 0.68, Color(0.10, 0.36, 0.14, 0.38 * fade))
+			_draw_ellipse(canvas, sp, r, r * 0.58, Color(0.18, 0.62, 0.26, 0.56 * fade))
+			_draw_ellipse(canvas, sp + Vector2(-4.0 * sc, -3.0 * sc), r * 0.38, r * 0.20, Color(0.62, 0.96, 0.58, 0.48 * fade))
+			for dot in dots:
+				var off: Vector2 = dot["off"]
+				var dr := float(dot["r"])
+				canvas.draw_circle(sp + off, dr, Color(0.22, 0.72, 0.30, 0.52 * fade))
+		"bones":
+			_draw_ellipse(canvas, sp + Vector2(0, 2.0), 22.0 * sc, 13.0 * sc, Color(0.16, 0.14, 0.12, 0.42 * fade))
+			var bone_tex := SpriteBank.get_ninja_bone_tex()
+			var bone_offs: Array = rem.get("bone_offs", [])
+			var bone_mod := Color(0.86, 0.84, 0.76, 0.86 * fade)
+			for bi in range(bone_offs.size()):
+				var boff: Vector2 = bone_offs[bi]
+				if bone_tex != null:
+					var bw := 12.0 * sc
+					var bh := 18.0 * sc
+					SpriteBank.draw_tex(canvas, bone_tex, Rect2(sp.x + boff.x - bw * 0.5, sp.y + boff.y - bh * 0.5, bw, bh), (bi % 2 == 1) != flip_x, bone_mod)
+				else:
+					canvas.draw_line(sp + boff + Vector2(-6.0 * sc, -2.0 * sc), sp + boff + Vector2(6.0 * sc, 2.0 * sc), bone_mod, 3.0 * sc)
+			var skull_tex := SpriteBank.get_0x72_skull_tex()
+			var soff: Vector2 = rem.get("skull_off", Vector2.ZERO)
+			var sk_mod := Color(0.86, 0.84, 0.78, 0.88 * fade)
+			if skull_tex != null:
+				var sw := 20.0 * sc
+				SpriteBank.draw_tex(canvas, skull_tex, Rect2(sp.x + soff.x - sw * 0.5, sp.y + soff.y - sw * 0.5, sw, sw), flip_x, sk_mod)
+			else:
+				canvas.draw_circle(sp + soff, 7.0 * sc, sk_mod)
+		"scorch":
+			var r := 24.0 * sc
+			_draw_ellipse(canvas, sp, r * 1.28, r * 0.82, Color(0.08, 0.07, 0.07, 0.52 * fade))
+			_draw_ellipse(canvas, sp, r * 0.76, r * 0.48, Color(0.04, 0.03, 0.04, 0.66 * fade))
+			for cr in cracks:
+				var cep: Vector2 = cr
+				canvas.draw_line(sp, sp + cep, Color(0.06, 0.05, 0.05, 0.60 * fade), 2.0 * sc)
+			if age < 6.0:
+				var ember_a := clampf(1.0 - age / 6.0, 0.0, 1.0) * (0.55 + sin(time * 5.0 + sp.x * 0.05) * 0.25)
+				_draw_ellipse(canvas, sp, r * 0.42, r * 0.26, Color(1.0, 0.42, 0.12, 0.30 * ember_a * fade))
+		"rubble":
+			_draw_ellipse(canvas, sp + Vector2(0, 2.0), 28.0 * sc, 17.0 * sc, Color(0.24, 0.22, 0.19, 0.45 * fade))
+			for cr in cracks:
+				var cep: Vector2 = cr
+				canvas.draw_line(sp, sp + cep, Color(0.14, 0.12, 0.10, 0.58 * fade), 2.2 * sc)
+			for dot in dots:
+				var off: Vector2 = dot["off"]
+				var dr := maxf(3.0, float(dot["r"]))
+				canvas.draw_circle(sp + off, dr, Color(0.38, 0.36, 0.35, 0.76 * fade))
+				canvas.draw_circle(sp + off + Vector2(-dr * 0.25, -dr * 0.25), dr * 0.48, Color(0.62, 0.60, 0.58, 0.65 * fade))
+		"armored_fall":
+			var r := 22.0 * sc
+			_draw_ellipse(canvas, sp + Vector2(0, 2.0), r * 1.15, r * 0.70, Color(0.12, 0.08, 0.08, 0.40 * fade))
+			_draw_ellipse(canvas, sp, r * 0.92, r * 0.52, Color(0.34, 0.06, 0.08, 0.58 * fade))
+			# Cracked metallic plate/shield shard
+			var shard_rect := Rect2(sp.x - 10.0 * sc, sp.y - 6.0 * sc, 20.0 * sc, 12.0 * sc)
+			canvas.draw_rect(shard_rect, Color(0.36, 0.38, 0.42, 0.78 * fade), true)
+			canvas.draw_rect(shard_rect, Color(0.62, 0.65, 0.70, 0.68 * fade), false, 1.8)
+			canvas.draw_line(sp + Vector2(-6.0 * sc, -5.0 * sc), sp + Vector2(4.0 * sc, 5.0 * sc), Color(0.16, 0.16, 0.18, 0.75 * fade), 1.8)
+			if bool(rem.get("has_skull", false)):
+				var sk_tex := SpriteBank.get_0x72_skull_tex()
+				var soff: Vector2 = rem.get("skull_off", Vector2(10.0 * sc, -2.0 * sc))
+				if sk_tex != null:
+					var sw := 18.0 * sc
+					SpriteBank.draw_tex(canvas, sk_tex, Rect2(sp.x + soff.x - sw * 0.5, sp.y + soff.y - sw * 0.5, sw, sw), flip_x, Color(0.84, 0.82, 0.76, 0.84 * fade))
+		"crate_debris":
+			_draw_ellipse(canvas, sp + Vector2(0, 2.0), 22.0 * sc, 12.0 * sc, Color(0.28, 0.20, 0.12, 0.34 * fade))
+			var planks: Array = rem.get("planks", [])
+			for pl in planks:
+				var poff: Vector2 = pl["off"]
+				var psize: Vector2 = pl["size"]
+				var pr := Rect2(sp + poff - psize * 0.5, psize)
+				canvas.draw_rect(pr, Color(0.48, 0.32, 0.17, 0.82 * fade), true)
+				canvas.draw_rect(pr, Color(0.26, 0.17, 0.09, 0.75 * fade), false, 1.2)
+			for dot in dots:
+				var off: Vector2 = dot["off"]
+				var dr := float(dot["r"]) * 0.65
+				canvas.draw_circle(sp + off, dr, Color(0.68, 0.52, 0.30, 0.56 * fade))
+		"boss_crater", "boss_scorch":
+			var rx := 58.0 * sc
+			var ry := 36.0 * sc
+			var is_scorch := kind == "boss_scorch"
+			_draw_ellipse(canvas, sp + Vector2(0, 4.0), rx * 1.12, ry * 1.12, Color(0.06, 0.05, 0.05, 0.45 * fade))
+			_draw_ellipse(canvas, sp, rx, ry, Color(0.08, 0.06, 0.06, 0.64 * fade) if is_scorch else Color(0.24, 0.06, 0.07, 0.58 * fade))
+			_draw_ellipse(canvas, sp, rx * 0.58, ry * 0.58, Color(0.03, 0.02, 0.03, 0.70 * fade))
+			for cr in cracks:
+				var cep: Vector2 = cr
+				canvas.draw_line(sp, sp + cep, Color(0.10, 0.06, 0.05, 0.70 * fade), 2.8)
+			for dot in dots:
+				var off: Vector2 = dot["off"]
+				var dr := float(dot["r"])
+				canvas.draw_circle(sp + off, dr, Color(0.28, 0.24, 0.24, 0.70 * fade) if is_scorch else Color(0.36, 0.07, 0.09, 0.64 * fade))
+			if is_scorch:
+				var epulse := 0.5 + sin(time * 4.5 + sp.x * 0.03) * 0.35
+				_draw_ellipse(canvas, sp, rx * 0.36, ry * 0.32, Color(1.0, 0.42, 0.12, 0.24 * epulse * fade))
+				for ei in range(mini(3, dots.size())):
+					var eoff: Vector2 = dots[ei]["off"]
+					canvas.draw_circle(sp + eoff * 0.55, 2.6, Color(1.0, 0.72, 0.24, 0.65 * epulse * fade))
+			var b_skull := SpriteBank.get_ninja_skull_tex()
+			var bsoff: Vector2 = rem.get("skull_off", Vector2.ZERO) * 0.65
+			var bsk_mod := Color(0.95, 0.88, 0.72, 0.90 * fade)
+			if b_skull != null:
+				var bsw := 28.0 * sc
+				SpriteBank.draw_tex(canvas, b_skull, Rect2(sp.x + bsoff.x - bsw * 0.5, sp.y + bsoff.y - bsw * 0.5, bsw, bsw), flip_x, bsk_mod)
+			else:
+				canvas.draw_circle(sp + bsoff, 10.0 * sc, bsk_mod)
+
+
+static func draw_dying_enemy(canvas: CanvasItem, d: Dictionary, sp: Vector2, time: float) -> void:
+	var dur := maxf(0.05, float(d.get("duration", 0.48)))
+	var p := clampf(float(d.get("timer", 0.0)) / dur, 0.0, 1.0)
+	var ename := str(d.get("name", "Gobelin"))
+	var biome := str(d.get("biome", "plains"))
+	var is_boss := bool(d.get("boss", false))
+	var size_mult := float(d.get("size_mult", 1.0))
+	var facing: Vector2 = d.get("facing", Vector2.LEFT)
+	var flip_x := facing.x < 0.0
+	var radius := (38.0 if is_boss else 18.0) * size_mult
+
+	# Shrinking ground shadow
+	_draw_ellipse(canvas, sp + Vector2(0, radius * 0.72), radius * 1.15 * (1.0 - p * 0.45), radius * 0.40 * (1.0 - p * 0.45), Color(0, 0, 0, 0.34 * (1.0 - p)))
+
+	var e_sheet := SpriteBank.get_enemy_sheet(ename, is_boss, "death", biome)
+	if not e_sheet.is_empty():
+		if bool(e_sheet.get("has_death_anim", false)):
+			var cols := int(e_sheet["cols"])
+			var d_idx := mini(cols - 1, int(floor(clampf(p / 0.68, 0.0, 0.999) * float(cols))))
+			var d_alpha := 1.0 if p <= 0.65 else lerpf(1.0, 0.0, (p - 0.65) / 0.35)
+			var d_mod := Color(1.0, 0.55, 0.55, d_alpha) if p < 0.14 else Color(0.88, 0.84, 0.84, d_alpha)
+			var dw := float(e_sheet.get("dest_w", e_sheet.get("dest", 96.0)))
+			var dh := float(e_sheet.get("dest_h", e_sheet.get("dest", 96.0)))
+			var dest := Vector2(dw, dh) * size_mult
+			SpriteBank.draw_sheet_frame(canvas, e_sheet["tex"], int(e_sheet["fw"]), int(e_sheet["fh"]), d_idx, sp + Vector2(0, float(e_sheet["y_off"]) * size_mult), dest, flip_x, d_mod)
+		else:
+			var shake_x := sin(p * 55.0) * ((6.0 if is_boss else 2.8) * maxf(0.0, 1.0 - p * 2.5))
+			var squash_t := clampf((p - 0.22) / 0.55, 0.0, 1.0)
+			var scale_x := lerpf(1.0, 1.24, squash_t)
+			var scale_y := lerpf(1.0, 0.34, squash_t)
+			var drop_y := squash_t * (22.0 if is_boss else 11.0) * size_mult
+			var p_alpha := 1.0 if p <= 0.58 else lerpf(1.0, 0.0, (p - 0.58) / 0.42)
+			var flash_col := Color(1.0, 0.84, 0.45, p_alpha) if is_boss else Color(1.0, 0.65, 0.65, p_alpha)
+			var base_mod := flash_col if p < 0.18 else Color(0.55, 0.52, 0.56, p_alpha)
+			var dpos := sp + Vector2(shake_x, drop_y)
+			if e_sheet.has("frames"):
+				var frames: Array = e_sheet["frames"]
+				var w := float(e_sheet["dest_w"]) * size_mult * scale_x
+				var h := float(e_sheet["dest_h"]) * size_mult * scale_y
+				var y_off := float(e_sheet["y_off"]) * size_mult * scale_y
+				SpriteBank.draw_tex(canvas, frames[0], Rect2(dpos.x - w * 0.5, dpos.y + y_off - h * 0.5, w, h), flip_x, base_mod)
+			else:
+				var e_cols := int(e_sheet["cols"])
+				var e_idx := int(clampf(p / 0.72, 0.0, 0.999) * float(e_cols)) if is_boss else 0
+				var dw := float(e_sheet.get("dest_w", e_sheet.get("dest", 96.0)))
+				var dh := float(e_sheet.get("dest_h", e_sheet.get("dest", 96.0)))
+				var dest := Vector2(dw * scale_x, dh * scale_y) * size_mult
+				var y_off := float(e_sheet["y_off"]) * size_mult * scale_y
+				SpriteBank.draw_sheet_frame(canvas, e_sheet["tex"], int(e_sheet["fw"]), int(e_sheet["fh"]), e_idx, dpos + Vector2(0, y_off), dest, flip_x, base_mod)
+	else:
+		var fb_alpha := 1.0 - p
+		canvas.draw_circle(sp, radius * (1.0 - p * 0.4), Color(0.65, 0.50, 0.50, fb_alpha * 0.75))
+
+	# Expanding boss impact ring
+	if is_boss and p >= 0.55 and p <= 0.95:
+		var rt := (p - 0.55) / 0.40
+		canvas.draw_arc(sp, lerpf(28.0, 120.0, rt) * size_mult, 0.0, TAU, 32, Color(1.0, 0.65, 0.25, (1.0 - rt) * 0.85), 4.0)
+
+	# Smoke dissolution puff
+	if p >= 0.52:
+		var smoke := SpriteBank.get_ninja_fx_sheet("smoke_puff")
+		if not smoke.is_empty():
+			var sp_t := clampf((p - 0.52) / 0.48, 0.0, 0.999)
+			var s_idx := int(sp_t * float(smoke["cols"]))
+			var s_sz := (92.0 if is_boss else 48.0) * size_mult
+			SpriteBank.draw_sheet_frame(canvas, smoke["tex"], int(smoke["fw"]), int(smoke["fh"]), s_idx, sp + Vector2(0, -8.0 - sp_t * 14.0), Vector2(s_sz, s_sz), false, Color(1.0, 1.0, 1.0, 0.85 * (1.0 - sp_t * 0.35)))
+
+
 static func _draw_ellipse(canvas: CanvasItem, center: Vector2, rx: float, ry: float, color: Color) -> void:
 	var pts := PackedVector2Array()
 	for i in range(16):

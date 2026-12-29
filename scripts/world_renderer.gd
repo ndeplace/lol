@@ -143,6 +143,14 @@ static func draw_world(canvas: CanvasItem, game: Node2D, view_size: Vector2) -> 
 	if is_castle:
 		_draw_castle_mechanics_floor(canvas, game, view_size, screen_off, time)
 
+	# Persistent stylized battle traces (scorch marks, splatters, skulls/bones, debris)
+	for rem in game.battle_remains:
+		var rsp: Vector2 = Vector2(rem["pos"]) + screen_off
+		var r_m := 96.0 * float(rem.get("scale", 1.0))
+		if rsp.x < -r_m or rsp.x > view_size.x + r_m or rsp.y < -r_m or rsp.y > view_size.y + r_m:
+			continue
+		EntityRenderer.draw_battle_remain(canvas, rem, rsp, time)
+
 	# Poison pools left by spiders / blood monsters
 	var plant_fx := SpriteBank.get_ninja_fx_sheet("plant")
 	for pool in game.poison_pools:
@@ -327,6 +335,10 @@ static func draw_world(canvas: CanvasItem, game: Node2D, view_size: Vector2) -> 
 		if esp.x > -cull_m and esp.x < view_size.x + cull_m and esp.y > -cull_my and esp.y < view_size.y + cull_my:
 			var sort_y := float(enemy["pos"].y) + (1200.0 if (is_entering and str(enemy.get("entry_mode", "")) == "drop_in") else 0.0)
 			draw_list.append({"y": sort_y, "kind": "enemy", "data": enemy, "sp": esp})
+	for de in game.dying_enemies:
+		var desp: Vector2 = Vector2(de["pos"]) + screen_off
+		if desp.x > -180 and desp.x < view_size.x + 180 and desp.y > -180 and desp.y < view_size.y + 180:
+			draw_list.append({"y": float(de["pos"].y) - 2.0, "kind": "dying_enemy", "data": de, "sp": desp})
 	for player in game.players:
 		var psp: Vector2 = Vector2(player["pos"]) + screen_off
 		if psp.x > -140 and psp.x < view_size.x + 140 and psp.y > -140 and psp.y < view_size.y + 140:
@@ -376,6 +388,8 @@ static func draw_world(canvas: CanvasItem, game: Node2D, view_size: Vector2) -> 
 						EntityRenderer.draw_target_ring(canvas, item["sp"], base_r + float(ring_count) * 7.0, TARGET_COLORS[pi], time)
 						ring_count += 1
 				EntityRenderer.draw_enemy(canvas, edata, item["sp"], time, avg_lvl)
+			"dying_enemy":
+				EntityRenderer.draw_dying_enemy(canvas, item["data"], item["sp"], time)
 			"player":
 				var p: Dictionary = item["data"]
 				EntityRenderer.draw_player(canvas, p, item["sp"], game.CLASSES[int(p["class_id"])], time)

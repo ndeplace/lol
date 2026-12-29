@@ -134,6 +134,9 @@ var panic_events: Array[Dictionary] = []
 var player_projectiles: Array[Dictionary] = []
 var enemy_projectiles: Array[Dictionary] = []
 var poison_pools: Array[Dictionary] = []
+const MAX_BATTLE_REMAINS := 160
+var dying_enemies: Array[Dictionary] = []
+var battle_remains: Array[Dictionary] = []
 var druid_zones: Array[Dictionary] = []
 var barbarian_totems: Array[Dictionary] = []
 var next_totem_id := 1
@@ -637,6 +640,8 @@ func _return_to_title() -> void:
 	player_projectiles.clear()
 	enemy_projectiles.clear()
 	poison_pools.clear()
+	dying_enemies.clear()
+	battle_remains.clear()
 	druid_zones.clear()
 	barbarian_totems.clear()
 	enemy_charges.clear()
@@ -1167,6 +1172,7 @@ func _respawn_at_checkpoint() -> void:
 	dungeon_drops.clear()
 	hazard_zones.clear()
 	poison_pools.clear()
+	dying_enemies.clear()
 	druid_zones.clear()
 	barbarian_totems.clear()
 	enemy_charges.clear()
@@ -1303,6 +1309,8 @@ func _restart_chapter(is_replay: bool = false) -> void:
 	dungeon_drops.clear()
 	hazard_zones.clear()
 	poison_pools.clear()
+	dying_enemies.clear()
+	battle_remains.clear()
 	druid_zones.clear()
 	barbarian_totems.clear()
 	enemy_charges.clear()
@@ -1881,6 +1889,8 @@ func _start_game(from_save: bool = false) -> void:
 	player_projectiles.clear()
 	enemy_projectiles.clear()
 	poison_pools.clear()
+	dying_enemies.clear()
+	battle_remains.clear()
 	druid_zones.clear()
 	barbarian_totems.clear()
 	enemy_charges.clear()
@@ -2622,6 +2632,7 @@ func _update_game(delta: float) -> void:
 	_update_panic_events(delta)
 	_update_player_projectiles(delta)
 	_update_enemies(delta)
+	_update_dying_enemies(delta)
 	_update_turrets(delta)
 	_update_barbarian_totems(delta)
 	_update_traps(delta)
@@ -4125,6 +4136,142 @@ func _update_poison_pools(delta: float) -> void:
 						_knock_down_player(p)
 
 
+func _enemy_remain_kind(enemy: Dictionary) -> String:
+	if bool(enemy.get("boss", false)):
+		return "boss_scorch" if str(enemy.get("name", "")).contains("Braise") else "boss_crater"
+	var tid := str(enemy.get("type_id", ""))
+	var ename := str(enemy.get("name", ""))
+	if tid == "squelette" or ename.begins_with("Squelette"):
+		return "bones"
+	if tid == "slime_neutre" or ename.begins_with("Slime"):
+		return "slime"
+	if tid in ["gobelin_bombe", "diablotin"] or bool(enemy.get("explosive", false)):
+		return "scorch"
+	if tid in ["golem_neutre", "ogre_elite"] or ename.begins_with("Golem"):
+		return "rubble"
+	if tid in ["spider", "bat"]:
+		return "ichor"
+	if tid == "blood_monster":
+		return "blood_big"
+	if tid in ["chevalier", "orc_masque", "demon_geolier"]:
+		return "armored_fall"
+	return "blood"
+
+
+func _spawn_battle_remain(pos: Vector2, kind: String, scale_mult: float = 1.0, flip_x: bool = false, charred: bool = false) -> void:
+	while battle_remains.size() >= MAX_BATTLE_REMAINS:
+		battle_remains.remove_at(0)
+	var sc := clampf(scale_mult, 0.7, 1.8)
+	var dots: Array[Dictionary] = []
+	var dot_count := 6 if kind in ["boss_crater", "boss_scorch", "blood_big"] else (5 if kind in ["rubble", "crate_debris"] else 4)
+	for i in range(dot_count):
+		var a := (TAU * float(i) / float(dot_count)) + randf_range(-0.42, 0.42)
+		var dist_base := randf_range(24.0, 56.0) if kind in ["boss_crater", "boss_scorch"] else randf_range(12.0, 28.0)
+		var dr := randf_range(3.5, 8.0) if kind in ["boss_crater", "boss_scorch", "rubble"] else randf_range(2.0, 5.2)
+		dots.append({
+			"off": Vector2(cos(a) * dist_base * sc, sin(a) * dist_base * 0.65 * sc),
+			"r": dr * sc,
+		})
+	var cracks: Array[Vector2] = []
+	if kind in ["scorch", "rubble", "boss_crater", "boss_scorch"]:
+		var crack_count := 5 if kind in ["boss_crater", "boss_scorch"] else 4
+		for ci in range(crack_count):
+			var ca := (TAU * float(ci) / float(crack_count)) + randf_range(-0.35, 0.35)
+			var clen := (randf_range(44.0, 74.0) if kind in ["boss_crater", "boss_scorch"] else randf_range(20.0, 36.0)) * sc
+			cracks.append(Vector2(cos(ca) * clen, sin(ca) * clen * 0.66))
+	var planks: Array[Dictionary] = []
+	if kind == "crate_debris":
+		for pi in range(4):
+			var pa := (TAU * float(pi) / 4.0) + randf_range(-0.3, 0.3)
+			var pd := randf_range(6.0, 18.0) * sc
+			var pw := randf_range(12.0, 20.0) * sc
+			var ph := randf_range(4.0, 6.0) * sc
+			planks.append({
+				"off": Vector2(cos(pa) * pd, sin(pa) * pd * 0.72),
+				"size": Vector2(pw, ph) if pi % 2 == 0 else Vector2(ph, pw * 0.75),
+			})
+	var has_skull := (kind in ["bones", "boss_crater", "boss_scorch"]) or (kind == "armored_fall" and randf() < 0.35)
+	var skull_off := Vector2(randf_range(-11.0, 11.0), randf_range(-7.0, 7.0)) * sc
+	var bone_offs: Array[Vector2] = []
+	if kind == "bones":
+		var bcount := randi_range(2, 3)
+		for bi in range(bcount):
+			var ba := TAU * float(bi) / float(bcount) + randf_range(-0.4, 0.4)
+			bone_offs.append(Vector2(cos(ba) * randf_range(10.0, 18.0), sin(ba) * randf_range(5.0, 11.0)) * sc)
+	battle_remains.append({
+		"pos": pos,
+		"kind": kind,
+		"scale": sc,
+		"flip_x": flip_x,
+		"charred": charred,
+		"spawn_time": game_time,
+		"dots": dots,
+		"cracks": cracks,
+		"planks": planks,
+		"has_skull": has_skull,
+		"skull_off": skull_off,
+		"bone_offs": bone_offs,
+	})
+
+
+func _spawn_dying_enemy(enemy: Dictionary) -> void:
+	var is_boss := bool(enemy.get("boss", false))
+	var tid := str(enemy.get("type_id", ""))
+	var facing: Vector2 = enemy.get("facing", Vector2.LEFT)
+	var vel: Vector2 = enemy.get("knockback_vel", Vector2.ZERO)
+	if vel.length_squared() < 100.0:
+		var back_dir := -facing.normalized() if facing.length_squared() > 0.01 else Vector2.LEFT
+		vel = back_dir * (45.0 if is_boss else 95.0)
+	var max_v := 110.0 if is_boss else 230.0
+	if vel.length() > max_v:
+		vel = vel.normalized() * max_v
+	var duration := 0.95 if is_boss else (0.58 if tid in ["orc", "loup", "blood_monster"] else 0.46)
+	dying_enemies.append({
+		"pos": Vector2(enemy["pos"]),
+		"vel": vel,
+		"name": str(enemy.get("name", "Gobelin")),
+		"type_id": tid,
+		"biome": str(enemy.get("biome", "plains")),
+		"boss": is_boss,
+		"size_mult": float(enemy.get("size_mult", 1.0)),
+		"facing": facing,
+		"remain_kind": _enemy_remain_kind(enemy),
+		"charred": float(enemy.get("burn_time", 0.0)) > 0.0,
+		"timer": 0.0,
+		"duration": duration,
+		"remain_spawned": false,
+		"spark_cd": 0.0,
+	})
+
+
+func _update_dying_enemies(delta: float) -> void:
+	for i in range(dying_enemies.size() - 1, -1, -1):
+		var d: Dictionary = dying_enemies[i]
+		var dur := maxf(0.05, float(d.get("duration", 0.46)))
+		var t := float(d.get("timer", 0.0)) + delta
+		d["timer"] = t
+		var is_boss := bool(d.get("boss", false))
+		var vel: Vector2 = d.get("vel", Vector2.ZERO)
+		if vel.length_squared() > 4.0:
+			d["pos"] = _apply_knockback_step(Vector2(d["pos"]), vel, delta, 24.0 if is_boss else 12.0)
+			d["vel"] = vel.move_toward(Vector2.ZERO, 540.0 * delta)
+		var p := t / dur
+		if is_boss and p < 0.68:
+			var scd := float(d.get("spark_cd", 0.0)) - delta
+			if scd <= 0.0:
+				d["spark_cd"] = 0.15
+				_spawn_particles(Vector2(d["pos"]) + Vector2(randf_range(-24.0, 24.0), randf_range(-18.0, 12.0)), Color("#ffcf6b"), 4, 110.0, 0.35, 3.2)
+			else:
+				d["spark_cd"] = scd
+		if not bool(d.get("remain_spawned", false)) and t >= dur * 0.65:
+			d["remain_spawned"] = true
+			var dpos: Vector2 = d["pos"]
+			_spawn_battle_remain(dpos, str(d.get("remain_kind", "blood")), float(d.get("size_mult", 1.0)) * (1.35 if is_boss else 1.0), Vector2(d.get("facing", Vector2.LEFT)).x < 0.0, bool(d.get("charred", false)))
+			_spawn_particles(dpos, Color("#ffd27d") if is_boss else Color("#b8b2a8"), 14 if is_boss else 6, 95.0 if is_boss else 60.0, 0.42, 3.6, -28.0)
+		if t >= dur:
+			dying_enemies.remove_at(i)
+
+
 func _update_druid_zones(delta: float) -> void:
 	for i in range(druid_zones.size() - 1, -1, -1):
 		var zone: Dictionary = druid_zones[i]
@@ -4390,6 +4537,7 @@ func _trigger_frost_nova(pos: Vector2, radius: float, damage: float) -> void:
 
 func _trigger_explosion(pos: Vector2, radius: float, damage: float, apply_burn: bool) -> void:
 	_add_visual_effect("explosion2", pos, pos, Color("#ff6b2b"), 0.62, radius)
+	_spawn_battle_remain(pos, "scorch", clampf(radius / 95.0, 0.85, 1.45), false, true)
 	_play_sfx("explosion_bomb")
 	_spawn_particles(pos, Color("#ff8c38"), 24, 210.0, 0.6, 5.0)
 	_spawn_particles(pos, Color("#3a3230"), 12, 130.0, 0.75, 6.0, -35.0)
@@ -4820,6 +4968,7 @@ func _update_enemies(delta: float) -> void:
 					hitstop_timer = maxf(hitstop_timer, 0.04)
 				for player in players:
 					_award_xp(player, int(enemy["xp"]))
+			_spawn_dying_enemy(enemy)
 			enemies.remove_at(enemy_index)
 			continue
 
@@ -4977,6 +5126,7 @@ func _update_enemies(delta: float) -> void:
 				_spawn_hazard_zone(enemy_pos, 108.0, 0.72, 26.0, true, "fire_bomb")
 				_spawn_floating_text(enemy_pos + Vector2(0, -34), "BOUM !!", Color("#ff6b33"), 16)
 				_vibrate_all(0.35, 0.45, 0.16)
+				_spawn_dying_enemy(enemy)
 				enemies.remove_at(enemy_index)
 				continue
 			enemy["attack_anim"] = 1.0
@@ -5339,6 +5489,7 @@ func _update_traps(delta: float) -> void:
 				break
 		if triggered:
 			_add_visual_effect("explosion2", tpos, tpos, Color("#ff8c38"), 0.58, blast_r)
+			_spawn_battle_remain(tpos, "scorch", 1.05, false, true)
 			_play_sfx("explosion_mine")
 			_spawn_particles(tpos, Color("#ffaa44"), 20, 190.0, 0.5, 4.4)
 			camera_shake = maxf(camera_shake, 8.5)
@@ -5488,6 +5639,7 @@ func _damage_destructible(idx: int, dmg: float, _player: Dictionary) -> void:
 	_spawn_floating_text(dp + Vector2(0, -24), "-%d" % int(round(dmg)), Color("#ffe0a8"), 13)
 	if float(d["hp"]) <= 0.0:
 		_play_sfx("crate_break")
+		_spawn_battle_remain(dp, "crate_debris", 1.0, false, false)
 		_spawn_particles(dp, Color("#a67138"), 16, 140.0, 0.52, 4.0)
 		_spawn_floating_text(dp + Vector2(0, -34), "CASSE !", Color("#ffe67d"), 16)
 		camera_shake = maxf(camera_shake, 3.5)

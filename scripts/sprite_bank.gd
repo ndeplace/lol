@@ -83,6 +83,18 @@ static func get_0x72_crate_tex() -> Texture2D:
 	return _get_abs_tex("res://assets/0x72_DungeonTilesetII_v1.7/frames/crate.png")
 
 
+static func get_0x72_skull_tex() -> Texture2D:
+	return _get_abs_tex("res://assets/0x72_DungeonTilesetII_v1.7/frames/skull.png")
+
+
+static func get_ninja_skull_tex() -> Texture2D:
+	return _get_abs_tex("res://assets/Ninja Adventure - Asset Pack/Items/Object/Skull.png")
+
+
+static func get_ninja_bone_tex() -> Texture2D:
+	return _get_abs_tex("res://assets/Ninja Adventure - Asset Pack/Items/WeaponCharacter/Bone/Sprite.png")
+
+
 static func get_ninja_slime_sheet() -> Dictionary:
 	var tex := _get_abs_tex("res://assets/Ninja Adventure - Asset Pack/Actor/Monster/Slime/Slime.png")
 	if tex == null:
@@ -132,6 +144,8 @@ static func get_tiny_rpg_sheet(char_id: String, anim_state: String) -> Dictionar
 		anim = "Attack01"
 	elif anim_state == "run":
 		anim = "Walk"
+	elif anim_state == "death":
+		anim = "Death"
 	var path := ""
 	var dest := 215.0
 	var y_off := -8.0
@@ -157,7 +171,16 @@ static func get_tiny_rpg_sheet(char_id: String, anim_state: String) -> Dictionar
 	var tex := _get_abs_tex(path)
 	if tex == null:
 		return {}
-	return {"tex": tex, "fw": 100, "fh": 100, "dest": dest, "tint": Color.WHITE, "y_off": y_off, "cols": maxi(1, int(tex.get_width()) / 100)}
+	return {
+		"tex": tex,
+		"fw": 100,
+		"fh": 100,
+		"dest": dest,
+		"tint": Color.WHITE,
+		"y_off": y_off,
+		"cols": maxi(1, int(tex.get_width()) / 100),
+		"has_death_anim": (anim_state == "death"),
+	}
 
 
 static func get_ninja_fx_sheet(fx_name: String) -> Dictionary:
@@ -220,6 +243,10 @@ static func get_ninja_fx_sheet(fx_name: String) -> Dictionary:
 			path = "res://assets/Ninja Adventure - Asset Pack/FX/Smoke/SmokeCircular/SpriteSheet.png"
 			fw = 30
 			fh = 14
+		"smoke_puff":
+			path = "res://assets/Ninja Adventure - Asset Pack/FX/Smoke/Smoke/SpriteSheet.png"
+			fw = 32
+			fh = 32
 		_:
 			_sheet_cache[ckey] = {}
 			return {}
@@ -421,7 +448,8 @@ static func _build_enemy_sheet(enemy_name: String, is_boss: bool, anim_state: St
 
 	if is_boss:
 		if enemy_name.contains("Varkor"):
-			var v_path := "res://assets/Ninja Adventure - Asset Pack/Actor/Boss/DemonCyclop/%s.png" % ("Walk" if anim_state == "run" else "Idle")
+			var v_anim := "Hit" if anim_state == "death" else ("Walk" if anim_state == "run" else "Idle")
+			var v_path := "res://assets/Ninja Adventure - Asset Pack/Actor/Boss/DemonCyclop/%s.png" % v_anim
 			var v_tex := _get_abs_tex(v_path)
 			if v_tex != null:
 				return {
@@ -436,7 +464,7 @@ static func _build_enemy_sheet(enemy_name: String, is_boss: bool, anim_state: St
 					"cols": maxi(1, int(v_tex.get_width()) / 50),
 				}
 		elif enemy_name.contains("Commandant"):
-			var c_anim := "Attack" if anim_state == "attack" else ("Walk" if anim_state == "run" else "Idle")
+			var c_anim := "Hit" if anim_state == "death" else ("Attack" if anim_state == "attack" else ("Walk" if anim_state == "run" else "Idle"))
 			var c_path := "res://assets/Ninja Adventure - Asset Pack/Actor/Boss/TenguRed/%s.png" % c_anim
 			var c_tex := _get_abs_tex(c_path)
 			if c_tex != null:
@@ -452,7 +480,8 @@ static func _build_enemy_sheet(enemy_name: String, is_boss: bool, anim_state: St
 					"cols": maxi(1, int(c_tex.get_width()) / 82),
 				}
 		elif enemy_name.contains("Braise"):
-			var f_path := "res://assets/Ninja Adventure - Asset Pack/Actor/Boss/GiantFlam/Idle.png"
+			var f_anim := "Hit" if anim_state == "death" else "Idle"
+			var f_path := "res://assets/Ninja Adventure - Asset Pack/Actor/Boss/GiantFlam/%s.png" % f_anim
 			var f_tex := _get_abs_tex(f_path)
 			if f_tex != null:
 				return {
@@ -467,7 +496,8 @@ static func _build_enemy_sheet(enemy_name: String, is_boss: bool, anim_state: St
 					"cols": maxi(1, int(f_tex.get_width()) / 50),
 				}
 		var folder := "GiantBlueSamurai" if (enemy_name.contains("Azur") or enemy_name.contains("Bleu")) else "GiantRedSamurai"
-		var boss_path := "res://assets/Ninja Adventure - Asset Pack/Actor/Boss/%s/%s.png" % [folder, "Walk" if anim_state == "run" else "Idle"]
+		var b_anim := "Hit" if anim_state == "death" else ("Walk" if anim_state == "run" else "Idle")
+		var boss_path := "res://assets/Ninja Adventure - Asset Pack/Actor/Boss/%s/%s.png" % [folder, b_anim]
 		var btex := _get_abs_tex(boss_path)
 		if btex != null:
 			# GiantRedSamurai & GiantBlueSamurai are 576x48 => 6 frames of 96x48 (2:1 aspect ratio)!
